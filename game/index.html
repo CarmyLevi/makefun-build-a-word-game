@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WordQuest — A Word Game People Want to Play</title>
+<style>
+  :root{
+    --bg:#0f1226; --panel:#1a1e3a; --panel2:#23284d; --text:#eef0ff; --muted:#9aa3d0;
+    --accent:#7c6cff; --accent2:#00d4a6; --gold:#ffc94d; --red:#ff6b6b;
+    --correct:#2f9e6e; --present:#c9a227; --absent:#3a3f63;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1200px 600px at 50% -10%,#2a2f6e 0%,var(--bg) 55%);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 14px 40px}
+  header{max-width:860px;width:100%;text-align:center;margin-bottom:14px}
+  h1{font-size:clamp(28px,5vw,44px);letter-spacing:.5px}
+  h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);margin-top:6px;font-size:15px}
+  .tabs{display:flex;gap:8px;justify-content:center;margin:16px 0 14px;flex-wrap:wrap}
+  .tab{border:1px solid #343a6b;background:var(--panel);color:var(--muted);padding:10px 18px;border-radius:999px;cursor:pointer;font-size:15px;font-weight:600}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .hud{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:14px}
+  .stat{background:var(--panel);border:1px solid #2c3260;border-radius:12px;padding:8px 14px;text-align:center;min-width:96px}
+  .stat .v{font-size:20px;font-weight:800}
+  .stat .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+  .stat.timer .v{color:var(--gold)}
+  main{max-width:860px;width:100%;background:var(--panel);border:1px solid #2c3260;border-radius:var(--radius);padding:22px}
+  .hidden{display:none!important}
+  /* Wordle */
+  #board{display:grid;grid-template-rows:repeat(6,1fr);gap:7px;justify-content:center;margin:6px 0 16px}
+  .row{display:grid;grid-template-columns:repeat(5,54px);gap:7px}
+  .tile{width:54px;height:54px;border:2px solid #3a4070;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;text-transform:uppercase;background:var(--panel2);transition:transform .08s}
+  .tile.pop{transform:scale(1.08)}
+  .tile.correct{background:var(--correct);border-color:var(--correct);color:#fff}
+  .tile.present{background:var(--present);border-color:var(--present);color:#fff}
+  .tile.absent{background:var(--absent);border-color:var(--absent);color:#cfd3f5}
+  .shake{animation:shake .35s}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  #keyboard{display:flex;flex-direction:column;gap:7px;align-items:center;margin-top:4px}
+  .krow{display:flex;gap:6px}
+  .key{min-width:38px;height:50px;padding:0 10px;border:0;border-radius:8px;background:#3a4070;color:var(--text);font-weight:700;font-size:14px;cursor:pointer;text-transform:uppercase}
+  .key.wide{min-width:64px;font-size:12px}
+  .key.correct{background:var(--correct);color:#fff}.key.present{background:var(--present);color:#fff}.key.absent{background:#22264a;color:#7d84b5}
+  /* Anagram */
+  .letters{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+  .letter{width:52px;height:52px;border-radius:12px;background:var(--panel2);border:2px solid #3a4070;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;cursor:pointer;text-transform:uppercase}
+  .letter.used{opacity:.25;pointer-events:none}
+  .answer{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0;min-height:52px}
+  .slot{width:52px;height:52px;border-radius:12px;border:2px dashed #4a5085;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;text-transform:uppercase;background:#141834}
+  .slot.filled{border-style:solid;border-color:var(--accent);cursor:pointer}
+  .controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  button.action{border:0;border-radius:10px;padding:12px 20px;font-size:15px;font-weight:700;cursor:pointer;background:var(--accent);color:#fff}
+  button.action.secondary{background:#2c3260;color:var(--text)}
+  button.action:disabled{opacity:.4;cursor:default}
+  .msg{min-height:26px;text-align:center;font-size:16px;font-weight:600;margin:10px 0 2px}
+  .msg.good{color:var(--accent2)}.msg.bad{color:var(--red)}
+  .hint{color:var(--muted);text-align:center;font-size:14px;margin-top:4px}
+  .progress{height:10px;background:#141834;border-radius:99px;overflow:hidden;margin:14px auto 4px;max-width:520px}
+  .progress>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%;transition:width .3s}
+  footer{color:var(--muted);font-size:13px;margin-top:18px;text-align:center;max-width:860px}
+  .overlay{position:fixed;inset:0;background:rgba(8,10,28,.78);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+  .card{background:var(--panel);border:1px solid #343a6b;border-radius:18px;max-width:440px;width:100%;padding:26px;text-align:center}
+  .card h2{font-size:26px;margin-bottom:8px}
+  .card p{color:var(--muted);margin-bottom:16px;line-height:1.5}
+  .big{font-size:40px;font-weight:900;color:var(--gold)}
+  @media(max-width:560px){.row{grid-template-columns:repeat(5,46px)}.tile{width:46px;height:46px;font-size:22px}.key{min-width:30px;height:46px;padding:0 6px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎮 <span class="grad">WordQuest</span></h1>
+  <p class="sub">Two games in one: guess the hidden word, or unscramble letters against the clock. Play with your keyboard or tap.</p>
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tabWordle" type="button">🔤 Word Guess</button>
+    <button class="tab" id="tabAnagram" type="button">🧩 Anagram Rush</button>
+  </div>
+  <div class="hud">
+    <div class="stat"><div class="v" id="score">0</div><div class="l">Score</div></div>
+    <div class="stat"><div class="v" id="streak">0</div><div class="l">Streak</div></div>
+    <div class="stat"><div class="v" id="level">1</div><div class="l">Level</div></div>
+    <div class="stat timer"><div class="v" id="timer">--</div><div class="l">Time</div></div>
+    <div class="stat"><div class="v" id="best">0</div><div class="l">Best</div></div>
+  </div>
+</header>
+
+<main>
+  <!-- WORDLE MODE -->
+  <section id="wordleMode">
+    <div id="board" aria-label="Guess board"></div>
+    <p class="msg" id="wMsg">Guess the 5-letter word in 6 tries. Press Enter to submit.</p>
+    <p class="hint">🟩 right letter, right spot &nbsp;·&nbsp; 🟨 right letter, wrong spot &nbsp;·&nbsp; ⬛ not in word</p>
+    <div id="keyboard"></div>
+    <div class="controls">
+      <button class="action secondary" id="wHint" type="button">💡 Hint (−15 pts)</button>
+      <button class="action" id="wNew" type="button">↻ New word</button>
+    </div>
+  </section>
+
+  <!-- ANAGRAM MODE -->
+  <section id="anagramMode" class="hidden">
+    <p class="hint" id="aPrompt">Tap letters (or type) to build the word. Longer words = more points!</p>
+    <div class="letters" id="aLetters"></div>
+    <div class="answer" id="aAnswer"></div>
+    <p class="msg" id="aMsg"></p>
+    <div class="progress"><div id="aBar"></div></div>
+    <p class="hint" id="aProgress"></p>
+    <div class="controls">
+      <button class="action secondary" id="aClear" type="button">Clear</button>
+      <button class="action secondary" id="aShuffle" type="button">🔀 Shuffle</button>
+      <button class="action" id="aSubmit" type="button">✓ Submit word</button>
+      <button class="action secondary" id="aSkip" type="button">Skip →</button>
+    </div>
+  </section>
+</main>
+
+<footer>WordQuest · works fully offline · your best score is saved in this browser · tip: physical keyboard works in both modes (Backspace deletes, Enter submits)</footer>
+
+<div class="overlay hidden" id="overlay">
+  <div class="card">
+    <h2 id="ovTitle">Nice!</h2>
+    <div class="big" id="ovScore">+0</div>
+    <p id="ovText"></p>
+    <button class="action" id="ovBtn" type="button">Play again</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ---------- Word data (embedded, no network) ----------
+var WORDS5 = ["APPLE","BRAVE","CRANE","DELTA","EAGLE","FLAME","GRAPE","HOUSE","IVORY","JUMBO","KOALA","LEMON","MANGO","NOBLE","OCEAN","PIANO","QUICK","RIVER","SOLAR","TIGER","URBAN","VIVID","WALTZ","YOUTH","ZEBRA","CANDY","DREAM","EARTH","FROST","GHOST","HONEY","JELLY","KITES","LIGHT","MOONL","NIGHT","ORBIT","PEARL","QUEST","ROBOT","SNAKE","TRAIL","UNITY","VIOLA","WAVES","XENON","YIELD","ZESTY","AMBER","BLOOM","CHESS","DANCE","EMBER","FABLE","GLOBE","HAVEN","IRISX","JAZZY","KARMA","LUNAR","MAPLE","NOVEL","OPALX","PRISM","QUILT","RIDGE","STORM","THORN","ULTRA","VENUS","WILLOW","YEAST","ZINCX"];
+var ANAGRAM_SETS = [
+  {letters:"AELPPS", answers:["APPLE","APPLES","LEAPS","PALES","PEALS","PLASE","SALE","SEAL","PALE","LEAP","APES","PEAS","ALE","LAP","PAL","SAP","SEA","PEA"]},
+  {letters:"AERTS", answers:["ASTER","RATES","STARE","TARES","TEARS","ARTS","EARS","RATE","REST","STAR","TARE","TEAR","ERA","ART","EAR","RAT","SAT","TAR","TEA","SET"]},
+  {letters:"AEINRST", answers:["RETAINS","RETINAS","STAINER","ARTIST","STAIR","TRAIN","TRAINS","RATES","STAIR","RAIN","RANT","ARTS","EARS","RATE","REST","STAR","TARE","TEAR","NEST","SENT","TENS","ART","EAR","ERA","RAT","SAT","TAR","TEA","TEN","SET","NET"]},
+  {letters:"CEHORS", answers:["CHORE","CHORES","SCORE","HERO","HEROES","ROSE","CORE","CHOR","ECHO","HORS","ROES","SORE","HER","ORE","ROE","SHE","OAR","CAR","ARC"]},
+  {letters:"ADELMN", answers:["DAMNED","MENIAL","AMEND","MEDAL","DALE","DEAL","LAME","LANE","LEAD","LEAN","MALE","MANE","MEAL","MEAN","NAME","AMEN","DAM","END","MAN","MEN","AND","MAD","ALE","ELM"]},
+  {letters:"AEGLN", answers:["ANGLE","ANGEL","GLEAN","ALEG","ELAN","GALE","LANE","LEAN","AGE","ALE","ELM","LAG","LEG","NAG","GEL","ALE"]},
+  {letters:"AEOPRS", answers:["APEROS","OPERAS","REPOSA","APERS","ASPER","OPERA","PEARS","PROSE","RAPES","REAPS","SPARE","SPEAR","APES","ARES","EARS","ERAS","OARS","PEAR","PEAS","PROS","RAPS","REAP","ROSE","SOAP","SOAR","SORE","APE","ARE","EAR","ERA","OAR","PEA","PRO","RAP","SAP","SEA","SOA"]},
+  {letters:"DEIRST", answers:["DISTER","EDITORS","STRIDE","TRIDES","EDIT","DIET","TIDE","TIED","DIES","RIDE","RISE","SIDE","SIRE","TIRE","TIES","DIE","DIR","IDE","RED","RID","SIR","SIT","TIE"]},
+  {letters:"AEIMNR", answers:["MARINE","REMAIN","MINER","AMINE","INARM","AMIR","AMIN","MAIN","MARE","MEAN","MINE","NAME","NEAR","RAIN","RANI","REIN","RIA","AIM","AIR","ARE","ARM","EAR","ERA","IRE","MAN","MAR","MEN","RAM","RAN","RIA"]},
+  {letters:"AELST", answers:["SLATE","STALE","STEAL","TALES","LEAST","LEATS","SALE","SEAL","TALE","TEAL","ALE","ALT","ATE","EAT","ETA","LAS","LET","SAL","SAT","SEA","SET","TEA"]}
+];
+// ---------- Shared state ----------
+var state = { score:0, streak:0, level:1, best:0, mode:"wordle" };
+try { state.best = parseInt(localStorage.getItem("wq_best")||"0",10)||0; } catch(e){}
+function $(id){ return document.getElementById(id); }
+function saveBest(){ if(state.score>state.best){ state.best=state.score; try{localStorage.setItem("wq_best",String(state.best));}catch(e){} } }
+function addScore(n){ state.score=Math.max(0,state.score+n); saveBest(); renderHUD(); }
+function renderHUD(){ $("score").textContent=state.score; $("streak").textContent=state.streak; $("level").textContent=state.level; $("best").textContent=state.best; }
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function showOverlay(title,scoreText,text,btnLabel,onClick){
+  $("ovTitle").textContent=title; $("ovScore").textContent=scoreText; $("ovText").textContent=text; $("ovBtn").textContent=btnLabel;
+  $("overlay").classList.remove("hidden");
+  $("ovBtn").onclick=function(){ $("overlay").classList.add("hidden"); if(onClick) onClick(); };
+}
+// ---------- Timer ----------
+var timerId=null, timeLeft=0;
+function startTimer(seconds,onExpire){
+  stopTimer(); timeLeft=seconds; tick();
+  timerId=setInterval(function(){ timeLeft--; tick(); if(timeLeft<=0){ stopTimer(); onExpire&&onExpire(); } },1000);
+  function tick(){ $("timer").textContent = timeLeft>0 ? Math.floor(timeLeft/60)+":"+String(timeLeft%60).padStart(2,"0") : "0:00"; }
+}
+function stopTimer(){ if(timerId){ clearInterval(timerId); timerId=null; } $("timer").textContent="--"; }
+// ---------- Tabs ----------
+function setMode(m){
+  state.mode=m;
+  $("tabWordle").classList.toggle("active",m==="wordle");
+  $("tabAnagram").classList.toggle("active",m==="anagram");
+  $("wordleMode").classList.toggle("hidden",m!=="wordle");
+  $("anagramMode").classList.toggle("hidden",m!=="anagram");
+  stopTimer();
+  if(m==="wordle") newWordle(); else newAnagramRound();
+}
+$("tabWordle").onclick=function(){ setMode("wordle"); };
+$("tabAnagram").onclick=function(){ setMode("anagram"); };
+// ---------- Wordle ----------
+var W = { target:"", row:0, col:0, grid:[], over:false, hintsUsed:0 };
+function buildBoard(){
+  var b=$("board"); b.innerHTML="";
+  for(var r=0;r<6;r++){ var row=document.createElement("div"); row.className="row"; row.id="row"+r;
+    for(var c=0;c<5;c++){ var t=document.createElement("div"); t.className="tile"; t.id="t"+r+"-"+c; row.appendChild(t); }
+    b.appendChild(row); }
+}
+function buildKeyboard(){
+  var rows=["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"]; var kb=$("keyboard"); kb.innerHTML="";
+  rows.forEach(function(r,i){
+    var div=document.createElement("div"); div.className="krow";
+    if(i===2){ var e=document.createElement("button"); e.className="key wide"; e.textContent="Enter"; e.onclick=function(){ submitWordle(); }; div.appendChild(e); }
+    r.split("").forEach(function(ch){ var k=document.createElement("button"); k.className="key"; k.textContent=ch; k.id="key-"+ch; k.onclick=function(){ typeLetter(ch); }; div.appendChild(k); });
+    if(i===2){ var d=document.createElement("button"); d.className="key wide"; d.textContent="⌫"; d.onclick=function(){ deleteLetter(); }; div.appendChild(d); }
+    kb.appendChild(div);
+  });
+}
+function newWordle(){
+  W.target = WORDS5[Math.floor(Math.random()*WORDS5.length)];
+  W.row=0; W.col=0; W.over=false; W.hintsUsed=0;
+  W.grid = Array.from({length:6},function(){ return ["","","","",""]; });
+  buildBoard(); buildKeyboard();
+  $("wMsg").textContent="Guess the 5-letter word in 6 tries. Press Enter to submit.";
+  $("wMsg").className="msg";
+  startTimer(180,function(){ if(!W.over){ W.over=true; state.streak=0; renderHUD(); showOverlay("⏰ Time's up!","0 pts","The word was "+W.target+".","Try again",newWordle); } });
+}
+function typeLetter(ch){
+  if(state.mode!=="wordle"||W.over||W.col>=5) return;
+  W.grid[W.row][W.col]=ch;
+  var t=$("t"+W.row+"-"+W.col); t.textContent=ch; t.classList.add("pop"); setTimeout(function(){t.classList.remove("pop");},90);
+  W.col++;
+}
+function deleteLetter(){
+  if(state.mode!=="wordle"||W.over||W.col<=0) return;
+  W.col--; W.grid[W.row][W.col]=""; $("t"+W.row+"-"+W.col).textContent="";
+}
+function submitWordle(){
+  if(state.mode!=="wordle"||W.over) return;
+  if(W.col<5){ $("row"+W.row).classList.add("shake"); setTimeout(function(){$("row"+W.row).classList.remove("shake");},380); $("wMsg").textContent="Need 5 letters!"; return; }
+  var guess=W.grid[W.row].join("");
+  var target=W.target; var res=["absent","absent","absent","absent","absent"]; var used=[false,false,false,false,false];
+  for(var i=0;i<5;i++){ if(guess[i]===target[i]){ res[i]="correct"; used[i]=true; } }
+  for(var i=0;i<5;i++){ if(res[i]==="correct") continue; for(var j=0;j<5;j++){ if(!used[j]&&guess[i]===target[j]){ res[i]="present"; used[j]=true; break; } } }
+  for(var i=0;i<5;i++){ var t=$("t"+W.row+"-"+i); t.classList.add(res[i]); var k=$("key-"+guess[i]); if(k){ if(res[i]==="correct") k.className="key correct"; else if(res[i]==="present"&&!k.classList.contains("correct")) k.className="key present"; else if(res[i]==="absent"&&!k.classList.contains("correct")&&!k.classList.contains("present")) k.className="key absent"; } }
+  if(guess===target){
+    W.over=true; stopTimer();
+    var pts = (6-W.row)*20 + Math.max(0,timeLeft) - W.hintsUsed*15;
+    state.streak++; if(state.streak%3===0) state.level++;
+    addScore(pts);
+    showOverlay("🎉 You got it!","+"+pts+" pts","Solved in "+(W.row+1)+" guess(es). Streak: "+state.streak+".","Next word",newWordle);
+    return;
+  }
+  W.row++; W.col=0;
+  if(W.row>=6){ W.over=true; stopTimer(); state.streak=0; renderHUD(); showOverlay("😅 Out of tries","0 pts","The word was "+target+".","Try again",newWordle); }
+  else { $("wMsg").textContent="Keep going — "+(6-W.row)+" tries left."; }
+}
+$("wNew").onclick=newWordle;
+$("wHint").onclick=function(){
+  if(W.over) return; W.hintsUsed++; addScore(-15);
+  var pos=Math.floor(Math.random()*5);
+  $("wMsg").textContent="💡 Hint: position "+(pos+1)+" is “"+W.target[pos]+"”. (−15 pts)";
+};
+// ---------- Anagram ----------
+var A = { set:null, pool:[], answer:[], found:{}, total:0, round:0 };
+function newAnagramRound(){
+  A.set = ANAGRAM_SETS[Math.floor(Math.random()*ANAGRAM_SETS.length)];
+  A.pool = shuffle(A.set.letters.split("").map(function(ch,i){ return {ch:ch,id:i,used:false}; }));
+  A.answer=[]; A.found={}; A.total=A.set.answers.length; A.round++;
+  renderAnagram();
+  $("aMsg").textContent="Find as many words as you can!"; $("aMsg").className="msg";
+  startTimer(120,function(){
+    var n=Object.keys(A.found).length;
+    if(n>=5){ state.streak++; if(state.streak%3===0) state.level++; } else state.streak=0;
+    renderHUD();
+    showOverlay("⏰ Time's up!",n+" words","You found "+n+" of "+A.total+" possible words. Score: "+state.score+".","Next round",newAnagramRound);
+  });
+}
+function renderAnagram(){
+  var L=$("aLetters"); L.innerHTML="";
+  A.pool.forEach(function(p){
+    var d=document.createElement("div"); d.className="letter"+(p.used?" used":""); d.textContent=p.ch;
+    d.onclick=function(){ if(p.used) return; p.used=true; A.answer.push(p); renderAnagram(); };
+    L.appendChild(d);
+  });
+  var ans=$("aAnswer"); ans.innerHTML="";
+  for(var i=0;i<A.set.letters.length;i++){
+    var s=document.createElement("div");
+    if(A.answer[i]){ s.className="slot filled"; s.textContent=A.answer[i].ch; (function(idx){ s.onclick=function(){ var p=A.answer[idx]; p.used=false; A.answer.splice(idx,1); renderAnagram(); }; })(i); }
+    else { s.className="slot"; s.textContent=""; }
+    ans.appendChild(s);
+  }
+  var found=Object.keys(A.found).length;
+  $("aBar").style.width = (A.total? Math.round(found/A.total*100):0)+"%";
+  $("aProgress").textContent = found+" / "+A.total+" words found · "+Object.keys(A.found).sort().join(", ");
+}
+$("aClear").onclick=function(){ A.answer.forEach(function(p){p.used=false;}); A.answer=[]; renderAnagram(); };
+$("aShuffle").onclick=function(){ shuffle(A.pool); renderAnagram(); };
+$("aSkip").onclick=function(){ newAnagramRound(); };
+$("aSubmit").onclick=submitAnagram;
+function submitAnagram(){
+  var word=A.answer.map(function(p){return p.ch;}).join("");
+  if(word.length<3){ $("aMsg").textContent="Words need at least 3 letters."; $("aMsg").className="msg bad"; return; }
+  if(A.found[word]){ $("aMsg").textContent="Already found: "+word; $("aMsg").className="msg bad"; return; }
+  if(A.set.answers.indexOf(word)>=0){
+    var pts = word.length*10 + (word.length===A.set.letters.length?50:0);
+    A.found[word]=true; addScore(pts);
+    $("aMsg").textContent="✓ "+word+"  +"+pts+" pts"+(word.length===A.set.letters.length?"  🏆 full-length bonus!":""); $("aMsg").className="msg good";
+    A.answer.forEach(function(p){p.used=false;}); A.answer=[];
+    renderAnagram();
+    if(Object.keys(A.found).length>=A.total){ stopTimer(); showOverlay("🏆 Perfect round!","All words!","You found every word. Score: "+state.score+".","Next round",newAnagramRound); }
+  } else {
+    $("aMsg").textContent="✗ "+word+" isn't in the list — try again!"; $("aMsg").className="msg bad";
+  }
+}
+// ---------- Physical keyboard ----------
+document.addEventListener("keydown",function(e){
+  if(!$("overlay").classList.contains("hidden")){ if(e.key==="Enter") $("ovBtn").click(); return; }
+  if(state.mode==="wordle"){
+    if(e.key==="Enter") submitWordle();
+    else if(e.key==="Backspace") deleteLetter();
+    else if(/^[a-zA-Z]$/.test(e.key)) typeLetter(e.key.toUpperCase());
+  } else {
+    if(e.key==="Enter") submitAnagram();
+    else if(e.key==="Backspace"){ var p=A.answer.pop(); if(p){ p.used=false; renderAnagram(); } }
+    else if(/^[a-zA-Z]$/.test(e.key)){ var ch=e.key.toUpperCase(); for(var i=0;i<A.pool.length;i++){ if(!A.pool[i].used&&A.pool[i].ch===ch){ A.pool[i].used=true; A.answer.push(A.pool[i]); renderAnagram(); break; } } }
+  }
+});
+// ---------- Init ----------
+renderHUD();
+newWordle();
+</script>
+</body>
+</html>
